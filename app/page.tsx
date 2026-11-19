@@ -3,10 +3,14 @@ import { Suspense } from "react";
 import { supabase } from "@/lib/supabase";
 
 async function CafeList() {
-  const { data: cafes, error } = await supabase
-    .from("cafes")
-    .select("name, address, rating")
-    .order("name");
+  
+const { data: cafes, error } = await supabase
+  .from("cafes")
+  .select(
+    "id, name, address, area, rating, review_count, price_range, image_url"
+  )
+  .order("name");
+
 
   if (error) {
     return <p>Supabase Error: {error.message}</p>;
@@ -18,18 +22,47 @@ async function CafeList() {
         Found {cafes?.length ?? 0} cafés
       </p>
 
-      <div className="space-y-4">
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
         {cafes?.map((cafe) => (
-          <div
-            key={cafe.name}
-            className="border rounded-lg p-4"
+          <article
+            key={cafe.id}
+            className="overflow-hidden rounded-2xl border border-gray-200 bg-white p-5 shadow-sm transition-shadow hover:shadow-lg"
           >
-            <h2 className="font-semibold">
+            <div className="mb-3 flex items-center justify-between">
+              <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-800">
+                ☕ Café
+              </span>
+
+              <span className="text-sm font-semibold text-gray-800">
+                ⭐ {cafe.rating ?? "N/A"}
+                <span className="ml-1 font-normal text-gray-500">
+                  ({cafe.review_count ?? 0})
+                </span>
+              </span>
+            </div>
+
+            <h2 className="mb-2 text-xl font-bold text-gray-900">
               {cafe.name}
             </h2>
-            <p>{cafe.address}</p>
-            <p>⭐ {cafe.rating ?? "N/A"}</p>
-          </div>
+
+            <p className="mb-1 text-sm font-medium text-gray-600">
+              📍 {cafe.area ?? "Hồ Chí Minh"}
+            </p>
+
+            <p className="mb-4 text-sm text-gray-500">
+              {cafe.address}
+            </p>
+
+            <div className="flex items-center justify-between border-t border-gray-100 pt-4">
+              <span className="text-sm font-semibold text-gray-800">
+                {cafe.price_range ?? "Price unavailable"}
+              </span>
+
+              <span className="text-sm font-medium text-amber-700">
+                View details
+              </span>
+            </div>
+          </article>
         ))}
       </div>
     </>
