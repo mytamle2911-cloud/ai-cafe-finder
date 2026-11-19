@@ -1,0 +1,31 @@
+
+-- Migration 003: Extend cafe profile
+
+ALTER TABLE public.cafes
+
+-- Location
+ADD COLUMN IF NOT EXISTS latitude DOUBLE PRECISION,
+ADD COLUMN IF NOT EXISTS longitude DOUBLE PRECISION,
+
+-- Google Maps information
+ADD COLUMN IF NOT EXISTS google_place_id TEXT,
+ADD COLUMN IF NOT EXISTS rating NUMERIC(2,1),
+ADD COLUMN IF NOT EXISTS review_count INTEGER,
+ADD COLUMN IF NOT EXISTS website TEXT,
+
+-- Operating hours
+ADD COLUMN IF NOT EXISTS opening_hours JSONB,
+
+-- Services
+ADD COLUMN IF NOT EXISTS has_dine_in BOOLEAN,
+ADD COLUMN IF NOT EXISTS has_takeaway BOOLEAN,
+ADD COLUMN IF NOT EXISTS has_delivery BOOLEAN,
+
+-- Cafe environment
+ADD COLUMN IF NOT EXISTS has_wifi BOOLEAN,
+ADD COLUMN IF NOT EXISTS has_power_outlets BOOLEAN,
+ADD COLUMN IF NOT EXISTS is_laptop_friendly BOOLEAN,
+ADD COLUMN IF NOT EXISTS noise_level VARCHAR(20),
+
+-- Metadata
+ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
