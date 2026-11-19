@@ -1,5 +1,6 @@
 
 import { Suspense } from "react";
+import { OnboardingGate } from "@/components/onboarding/OnboardingGate";
 import { supabase } from "@/lib/supabase";
 
 async function CafeList() {
@@ -41,7 +42,7 @@ const { data: cafes, error } = await supabase
               </span>
             </div>
 
-            <h2 className="mb-2 text-xl font-bold text-gray-900">
+            <h2             className="font-display mb-2 text-xl text-gray-900">
               {cafe.name}
             </h2>
 
@@ -71,14 +72,16 @@ const { data: cafes, error } = await supabase
 
 export default function Home() {
   return (
-    <main className="p-8">
-      <h1 className="text-2xl font-bold mb-6">
-        ☕ AI Café Finder
-      </h1>
+    <OnboardingGate>
+      <main className="p-8">
+        <h1 className="font-brand mb-6 text-4xl">
+          cà phuê
+        </h1>
 
-      <Suspense fallback={<p>Loading cafés...</p>}>
-        <CafeList />
-      </Suspense>
-    </main>
+        <Suspense fallback={<p>Loading cafés...</p>}>
+          <CafeList />
+        </Suspense>
+      </main>
+    </OnboardingGate>
   );
 }
