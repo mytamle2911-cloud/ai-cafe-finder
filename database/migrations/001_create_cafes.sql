@@ -1,17 +1,12 @@
 
-CREATE TABLE public.seats (
+CREATE TABLE public.cafes (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    cafe_id UUID NOT NULL,
-    seat_number VARCHAR(20) NOT NULL,
-    seat_type VARCHAR(50) NOT NULL,
-    capacity INTEGER NOT NULL CHECK (capacity > 0),
-    created_at TIMESTAMPTZ DEFAULT NOW(),
-
-    CONSTRAINT fk_seats_cafe
-        FOREIGN KEY (cafe_id)
-        REFERENCES public.cafes(id)
-        ON DELETE CASCADE,
-
-    CONSTRAINT unique_seat_per_cafe
-        UNIQUE (cafe_id, seat_number)
+    name VARCHAR(255) NOT NULL,
+    address TEXT NOT NULL,
+    area VARCHAR(100),
+    description TEXT,
+    price_range VARCHAR(50),
+    phone VARCHAR(20),
+    image_url TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW()
 );

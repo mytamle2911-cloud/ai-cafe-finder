@@ -1,0 +1,16 @@
+ALTER TABLE public.cafes
+    ADD COLUMN latitude DOUBLE PRECISION,
+    ADD COLUMN longitude DOUBLE PRECISION,
+    ADD COLUMN google_place_id TEXT,
+    ADD COLUMN rating NUMERIC(2,1),
+    ADD COLUMN review_count INTEGER,
+    ADD COLUMN website TEXT,
+    ADD COLUMN opening_hours JSONB,
+    ADD COLUMN has_dine_in BOOLEAN,
+    ADD COLUMN has_takeaway BOOLEAN,
+    ADD COLUMN has_delivery BOOLEAN,
+    ADD COLUMN has_wifi BOOLEAN,
+    ADD COLUMN has_power_outlets BOOLEAN,
+    ADD COLUMN is_laptop_friendly BOOLEAN,
+    ADD COLUMN noise_level VARCHAR(20),
+    ADD COLUMN updated_at TIMESTAMPTZ DEFAULT NOW();
