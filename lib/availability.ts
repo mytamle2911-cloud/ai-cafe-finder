@@ -7,6 +7,7 @@ export interface CafeAvailabilityCounts {
   occupied: number;
   unavailable: number;
   unknown: number;
+  notBookable: number;
 }
 
 export interface CafeAvailabilitySummary {
@@ -43,8 +44,9 @@ const occupancyStatuses: OccupancyStatus[] = [
   "unknown",
 ];
 
-const availabilityFields =
-  "id,cafe_id,seat_number,seat_type,capacity,created_at,table_shape,table_size,laptop_friendly,has_power_outlet,suitable_for,occupancy_status,status_updated_at";
+interface CafeTableStatus {
+  occupancy_status: OccupancyStatus;
+}
 
 function validateCafeId(cafeId: string): void {
   if (!cafeIdPattern.test(cafeId)) {
@@ -126,15 +128,16 @@ function validateRequirements(
 async function getCafeTables(cafeId: string): Promise<CafeTable[]> {
   validateCafeId(cafeId);
 
-  const { data, error } = await supabase
-    .from("seats")
-    .select(availabilityFields)
-    .eq("cafe_id", cafeId)
-    .order("created_at", { ascending: true });
+  const { data, error } = await supabase.rpc(
+    "get_public_cafe_availability",
+    {
+      p_cafe_id: cafeId,
+    },
+  );
 
   if (error) {
     throw new SeatManagementError(
-      `Could not retrieve café table availability: ${error.message}`,
+      `Could not retrieve bookable café tables: ${error.message}`,
       "DATABASE_ERROR",
     );
   }
@@ -142,27 +145,60 @@ async function getCafeTables(cafeId: string): Promise<CafeTable[]> {
   return (data ?? []) as CafeTable[];
 }
 
+async function getCafeTableStatuses(
+  cafeId: string,
+): Promise<CafeTableStatus[]> {
+  const { data, error } = await supabase
+    .from("seats")
+    .select("occupancy_status")
+    .eq("cafe_id", cafeId);
+
+  if (error) {
+    throw new SeatManagementError(
+      `Could not retrieve café table counts: ${error.message}`,
+      "DATABASE_ERROR",
+    );
+  }
+
+  return data ?? [];
+}
+
 export async function getCafeAvailability(
   cafeId: string,
 ): Promise<CafeAvailabilitySummary> {
-  const tables = await getCafeTables(cafeId);
+  validateCafeId(cafeId);
+  const [tables, tableStatuses] = await Promise.all([
+    getCafeTables(cafeId),
+    getCafeTableStatuses(cafeId),
+  ]);
   const counts: CafeAvailabilityCounts = {
-    total: tables.length,
+    total: tableStatuses.length,
     available: 0,
     occupied: 0,
     unavailable: 0,
     unknown: 0,
+    notBookable: 0,
   };
 
-  for (const table of tables) {
-    if (occupancyStatuses.includes(table.occupancy_status)) {
-      counts[table.occupancy_status] += 1;
+  for (const { occupancy_status: status } of tableStatuses) {
+    if (occupancyStatuses.includes(status)) {
+      counts[status] += 1;
     }
   }
 
+  counts.available = tables.length;
+  counts.notBookable = Math.max(
+    0,
+    counts.total -
+      counts.available -
+      counts.occupied -
+      counts.unavailable -
+      counts.unknown,
+  );
+
   return {
     cafeId,
-    hasTableData: tables.length > 0,
+    hasTableData: tableStatuses.length > 0,
     counts,
     tables,
   };
@@ -176,10 +212,8 @@ export async function findAvailableCafeTables(
   validateRequirements(requirements);
 
   const tables = await getCafeTables(cafeId);
-  const availableTables = tables.filter(
-    (table) => table.occupancy_status === "available",
-  );
-  const matchingTables = availableTables.filter((table) => {
+  const tableStatuses = await getCafeTableStatuses(cafeId);
+  const matchingTables = tables.filter((table) => {
     if (
       requirements.minimumCapacity !== undefined &&
       table.capacity < requirements.minimumCapacity
@@ -235,8 +269,8 @@ export async function findAvailableCafeTables(
 
   return {
     cafeId,
-    hasTableData: tables.length > 0,
-    availableTableCount: availableTables.length,
+    hasTableData: tableStatuses.length > 0,
+    availableTableCount: tables.length,
     tables: matchingTables,
   };
 }
