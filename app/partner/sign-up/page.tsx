@@ -709,7 +709,7 @@ export default function PartnerSignUpPage() {
           Đã có tài khoản?{" "}
           <Link
             className="font-medium text-[#542C2D] underline decoration-[#542C2D]/50 underline-offset-4 hover:decoration-[#542C2D]"
-            href="/sign-in"
+            href="/sign-in?role=partner"
           >
             Đăng nhập
           </Link>

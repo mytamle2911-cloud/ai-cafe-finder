@@ -42,10 +42,10 @@ export function OnboardingGate({ children }: { children: React.ReactNode }) {
       <main
         aria-label="Đang tải cà phuê"
         aria-live="polite"
-        className="flex min-h-dvh items-center justify-center bg-white text-sm text-[#737373]"
+        className="flex min-h-dvh items-center justify-center bg-[#F7F6F2] text-sm text-[#65625E]"
         role="status"
       >
-        <span className="mr-3 size-4 animate-spin rounded-full border-2 border-[#DCE3F8] border-t-[#3050B5] motion-reduce:animate-none" />
+        <span className="mr-3 size-4 animate-spin rounded-full border-2 border-[#D7D4CE] border-t-[#542C2D] motion-reduce:animate-none" />
         Đang chuẩn bị góc cà phê cho bạn...
       </main>
     );

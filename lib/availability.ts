@@ -1,4 +1,18 @@
-import { SeatManagementError, type CafeTable, type OccupancyStatus, type TableShape, type TableSize } from "./seats";
+import {
+  TABLE_LOCATION_TYPES,
+  TABLE_PURPOSES,
+  TABLE_SPECIAL_FEATURES,
+  TABLE_TYPES,
+  SeatManagementError,
+  type CafeTable,
+  type OccupancyStatus,
+  type TableLocationType,
+  type TablePurpose,
+  type TableShape,
+  type TableSize,
+  type TableSpecialFeature,
+  type TableType,
+} from "./seats";
 import { supabase } from "./supabase";
 
 export interface CafeAvailabilityCounts {
@@ -24,6 +38,10 @@ export interface AvailableTableRequirements {
   tableShape?: TableShape;
   tableSize?: TableSize;
   suitableFor?: string[];
+  tableType?: TableType;
+  locationType?: TableLocationType;
+  purposes?: TablePurpose[];
+  specialFeatures?: TableSpecialFeature[];
 }
 
 export interface AvailableCafeTablesResult {
@@ -120,6 +138,44 @@ function validateRequirements(
   ) {
     throw new SeatManagementError(
       "suitableFor must be an array of non-empty strings.",
+      "VALIDATION_ERROR",
+    );
+  }
+
+  if (
+    requirements.tableType !== undefined &&
+    !TABLE_TYPES.includes(requirements.tableType)
+  ) {
+    throw new SeatManagementError("tableType is not supported.", "VALIDATION_ERROR");
+  }
+  if (
+    requirements.locationType !== undefined &&
+    !TABLE_LOCATION_TYPES.includes(requirements.locationType)
+  ) {
+    throw new SeatManagementError(
+      "locationType is not supported.",
+      "VALIDATION_ERROR",
+    );
+  }
+  if (
+    requirements.purposes !== undefined &&
+    (!Array.isArray(requirements.purposes) ||
+      !requirements.purposes.every((value) => TABLE_PURPOSES.includes(value)))
+  ) {
+    throw new SeatManagementError(
+      "purposes contains an unsupported value.",
+      "VALIDATION_ERROR",
+    );
+  }
+  if (
+    requirements.specialFeatures !== undefined &&
+    (!Array.isArray(requirements.specialFeatures) ||
+      !requirements.specialFeatures.every((value) =>
+        TABLE_SPECIAL_FEATURES.includes(value),
+      ))
+  ) {
+    throw new SeatManagementError(
+      "specialFeatures contains an unsupported value.",
       "VALIDATION_ERROR",
     );
   }
@@ -257,9 +313,37 @@ export async function findAvailableCafeTables(
       return false;
     }
     if (
+      requirements.tableType !== undefined &&
+      table.table_type !== requirements.tableType
+    ) {
+      return false;
+    }
+    if (
+      requirements.locationType !== undefined &&
+      table.location_type !== requirements.locationType
+    ) {
+      return false;
+    }
+    if (
       requirements.suitableFor !== undefined &&
       !requirements.suitableFor.every((value) =>
         table.suitable_for?.includes(value),
+      )
+    ) {
+      return false;
+    }
+    if (
+      requirements.purposes !== undefined &&
+      !requirements.purposes.every((purpose) =>
+        table.purposes?.includes(purpose),
+      )
+    ) {
+      return false;
+    }
+    if (
+      requirements.specialFeatures !== undefined &&
+      !requirements.specialFeatures.every((feature) =>
+        table.special_features?.includes(feature),
       )
     ) {
       return false;

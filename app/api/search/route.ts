@@ -121,7 +121,11 @@ function hasTableRequirements(
     requirements.powerOutlet !== undefined ||
     requirements.tableShape !== undefined ||
     requirements.tableSize !== undefined ||
-    (requirements.suitableFor?.length ?? 0) > 0
+    requirements.tableType !== undefined ||
+    requirements.locationType !== undefined ||
+    (requirements.suitableFor?.length ?? 0) > 0 ||
+    (requirements.purposes?.length ?? 0) > 0 ||
+    (requirements.specialFeatures?.length ?? 0) > 0
   );
 }
 

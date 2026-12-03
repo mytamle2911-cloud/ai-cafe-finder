@@ -1,6 +1,17 @@
 import type { CafeSearchFilters } from "./cafes";
 import type { AvailableTableRequirements } from "./availability";
-import type { TableShape, TableSize } from "./seats";
+import {
+  TABLE_LOCATION_TYPES,
+  TABLE_PURPOSES,
+  TABLE_SPECIAL_FEATURES,
+  TABLE_TYPES,
+  type TableLocationType,
+  type TablePurpose,
+  type TableShape,
+  type TableSize,
+  type TableSpecialFeature,
+  type TableType,
+} from "./seats";
 
 type ExplicitCafeFilters = Pick<
   CafeSearchFilters,
@@ -60,6 +71,18 @@ const nullableSize = {
     { type: "null" },
   ],
 } as const;
+const nullableTableType = {
+  anyOf: [
+    { type: "string", enum: TABLE_TYPES },
+    { type: "null" },
+  ],
+} as const;
+const nullableLocationType = {
+  anyOf: [
+    { type: "string", enum: TABLE_LOCATION_TYPES },
+    { type: "null" },
+  ],
+} as const;
 const nullableRadius = {
   anyOf: [{ type: "number", minimum: 0 }, { type: "null" }],
 } as const;
@@ -116,11 +139,25 @@ export const SEARCH_INTENT_JSON_SCHEMA = {
             powerOutlet: nullableBoolean,
             tableShape: nullableShape,
             tableSize: nullableSize,
+            tableType: nullableTableType,
+            locationType: nullableLocationType,
             suitableFor: {
               type: "array",
               items: { type: "string", minLength: 1 },
               description:
                 "Các mục đích bàn được người dùng nêu nguyên văn và được lưu làm nhãn; không tự tạo nhãn. Nếu không có yêu cầu bàn nào, dùng mảng rỗng.",
+            },
+            purposes: {
+              type: "array",
+              items: { type: "string", enum: TABLE_PURPOSES },
+              description:
+                "Các mục đích chuẩn: studying (học bài), working (làm việc), chatting (trò chuyện), group_meetings (họp nhóm), relaxing (thư giãn), dating (hẹn hò).",
+            },
+            specialFeatures: {
+              type: "array",
+              items: { type: "string", enum: TABLE_SPECIAL_FEATURES },
+              description:
+                "Các tiện ích chuẩn: window_side, quiet_corner, privacy, nice_view, natural_light, balcony, air_conditioning, covered_seating.",
             },
           },
           required: [
@@ -129,7 +166,11 @@ export const SEARCH_INTENT_JSON_SCHEMA = {
             "powerOutlet",
             "tableShape",
             "tableSize",
+            "tableType",
+            "locationType",
             "suitableFor",
+            "purposes",
+            "specialFeatures",
           ],
         },
       },
@@ -190,6 +231,8 @@ export const SEARCH_INTENT_INSTRUCTIONS = [
   "Chỉ điền bộ lọc khi yêu cầu rõ ràng. Chỉ đưa vào ambiguousRequirements khi thực sự có tiêu chí mơ hồ cần hỏi lại; chỉ đưa vào unsupportedRequirements khi thực sự có tiêu chí hệ thống không hỗ trợ. Nếu không có yêu cầu tương ứng, trả về mảng rỗng.",
   "Không dùng các từ chung như 'quán', 'cafe' hoặc 'cà phê' làm keyword nếu chúng không chỉ một quán cụ thể. Không sao chép yêu cầu riêng của bàn sang bộ lọc cấp quán; ví dụ ổ điện của bàn chỉ điền tableRequirements.powerOutlet, trừ khi người dùng yêu cầu riêng ổ điện cấp quán.",
   "Không bịa tên quán, thông tin quán, nhãn giá, nhãn suitable_for hoặc tình trạng bàn.",
+  "Với loại bàn, khu vực, mục đích và tiện ích, chỉ ánh xạ yêu cầu rõ ràng sang các mã chuẩn trong schema; giữ mảng rỗng và null nếu người dùng không nêu.",
+  "Ánh xạ loại bàn: bàn tiêu chuẩn sang standard, sofa sang sofa, bàn bar sang bar, bàn dài/bàn chung sang communal; khu vực: trong nhà sang indoor, ngoài trời sang outdoor, bán ngoài trời sang semi_outdoor. Mục đích và tiện ích chỉ dùng mã chuẩn tương ứng trong schema, không đưa các mã này vào suitableFor.",
   "Nhãn giá và suitable_for phải vừa là cụm người dùng nêu nguyên văn vừa khớp chính xác một nhãn trong danh sách catalog được cung cấp; nếu danh sách không được cung cấp hoặc không có khớp, không gán bộ lọc và chuyển yêu cầu vào ambiguousRequirements.",
   "Ví dụ: với 'Tìm quán Every Half', keyword là 'Every Half', ambiguousRequirements và unsupportedRequirements đều là mảng rỗng. Với 'Tìm quán giá rẻ', nếu không có ánh xạ giá đáng tin cậy, ambiguousRequirements chứa chính xác 'giá rẻ'. Với 'Tìm quán có phòng cách âm', unsupportedRequirements chứa chính xác 'phòng cách âm'.",
   "Không tạo hoặc suy đoán latitude/longitude. nearby chỉ mô tả ý định; tọa độ đến từ ứng dụng.",
@@ -312,7 +355,11 @@ export function validateSearchIntent(
     "powerOutlet",
     "tableShape",
     "tableSize",
+    "tableType",
+    "locationType",
     "suitableFor",
+    "purposes",
+    "specialFeatures",
   ] as const;
   if (!isRecord(tableRequirements)) {
     errors.push("filters.tableRequirements must be an object.");
@@ -411,6 +458,44 @@ export function validateSearchIntent(
       );
     }
     if (
+      tableRequirements.tableType !== null &&
+      !TABLE_TYPES.includes(tableRequirements.tableType as TableType)
+    ) {
+      errors.push(
+        "filters.tableRequirements.tableType must be supported or null.",
+      );
+    }
+    if (
+      tableRequirements.locationType !== null &&
+      !TABLE_LOCATION_TYPES.includes(
+        tableRequirements.locationType as TableLocationType,
+      )
+    ) {
+      errors.push(
+        "filters.tableRequirements.locationType must be supported or null.",
+      );
+    }
+    if (
+      !Array.isArray(tableRequirements.purposes) ||
+      !tableRequirements.purposes.every((item) =>
+        TABLE_PURPOSES.includes(item as TablePurpose),
+      )
+    ) {
+      errors.push(
+        "filters.tableRequirements.purposes must contain supported purposes.",
+      );
+    }
+    if (
+      !Array.isArray(tableRequirements.specialFeatures) ||
+      !tableRequirements.specialFeatures.every((item) =>
+        TABLE_SPECIAL_FEATURES.includes(item as TableSpecialFeature),
+      )
+    ) {
+      errors.push(
+        "filters.tableRequirements.specialFeatures must contain supported features.",
+      );
+    }
+    if (
       !Array.isArray(tableRequirements.suitableFor) ||
       !tableRequirements.suitableFor.every(
         (item) => typeof item === "string" && item.trim().length > 0,
@@ -427,9 +512,7 @@ export function validateSearchIntent(
           "filters.tableRequirements.suitableFor",
           errors,
         );
-        if (
-          !findKnownLabel(item, options.knownSuitableForLabels)
-        ) {
+        if (!findKnownLabel(item, options.knownSuitableForLabels)) {
           errors.push(
             "Each suitableFor value must exactly match a known table-purpose label.",
           );
@@ -524,7 +607,16 @@ export function validateSearchIntent(
         ...(validRequirements.tableSize !== null && {
           tableSize: validRequirements.tableSize as TableSize,
         }),
+        ...(validRequirements.tableType !== null && {
+          tableType: validRequirements.tableType as TableType,
+        }),
+        ...(validRequirements.locationType !== null && {
+          locationType: validRequirements.locationType as TableLocationType,
+        }),
         suitableFor,
+        purposes: validRequirements.purposes as TablePurpose[],
+        specialFeatures:
+          validRequirements.specialFeatures as TableSpecialFeature[],
       },
     },
     nearby: {

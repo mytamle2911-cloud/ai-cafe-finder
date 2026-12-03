@@ -1,5 +1,24 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## Partner management release notes
+
+The partner workspace uses the schema and RPCs defined in
+`database/migrations/008_partner_table_management.sql`. Apply that migration
+after migrations 001–007 before deploying code that depends on standardized
+table attributes and bulk table/availability operations. The migration for this
+sprint has been applied to the current Supabase project.
+
+Before production deployment, address or explicitly accept these limitations:
+
+- Reservation Management UI end-to-end UAT is deferred until the Customer
+  Reservation UI is implemented.
+- Legacy table metadata compatibility has not been tested against existing
+  legacy records.
+- Multi-branch registration duplicate prevention is not yet guaranteed by a
+  database uniqueness constraint.
+- Identify and clean up tables created during manual UAT before production
+  deployment.
+
 ## Getting Started
 
 First, run the development server:

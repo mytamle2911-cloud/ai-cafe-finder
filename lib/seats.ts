@@ -1,4 +1,4 @@
-import { supabase } from "./supabase";
+import { supabase, supabaseAnon } from "./supabase";
 
 export type OccupancyStatus =
   | "unknown"
@@ -8,6 +8,54 @@ export type OccupancyStatus =
 
 export type TableShape = "round" | "square" | "rectangular";
 export type TableSize = "small" | "medium" | "large";
+export type TableType = "standard" | "sofa" | "bar" | "communal";
+export type TableLocationType = "indoor" | "outdoor" | "semi_outdoor";
+export type TablePurpose =
+  | "studying"
+  | "working"
+  | "chatting"
+  | "group_meetings"
+  | "relaxing"
+  | "dating";
+export type TableSpecialFeature =
+  | "window_side"
+  | "quiet_corner"
+  | "privacy"
+  | "nice_view"
+  | "natural_light"
+  | "balcony"
+  | "air_conditioning"
+  | "covered_seating";
+
+export const TABLE_TYPES: readonly TableType[] = [
+  "standard",
+  "sofa",
+  "bar",
+  "communal",
+];
+export const TABLE_LOCATION_TYPES: readonly TableLocationType[] = [
+  "indoor",
+  "outdoor",
+  "semi_outdoor",
+];
+export const TABLE_PURPOSES: readonly TablePurpose[] = [
+  "studying",
+  "working",
+  "chatting",
+  "group_meetings",
+  "relaxing",
+  "dating",
+];
+export const TABLE_SPECIAL_FEATURES: readonly TableSpecialFeature[] = [
+  "window_side",
+  "quiet_corner",
+  "privacy",
+  "nice_view",
+  "natural_light",
+  "balcony",
+  "air_conditioning",
+  "covered_seating",
+];
 
 export interface CafeTable {
   id: string;
@@ -21,38 +69,67 @@ export interface CafeTable {
   laptop_friendly: boolean | null;
   has_power_outlet: boolean | null;
   suitable_for: string[] | null;
+  table_type: TableType | null;
+  location_type: TableLocationType | null;
+  purposes: TablePurpose[] | null;
+  special_features: TableSpecialFeature[] | null;
   occupancy_status: OccupancyStatus;
   status_updated_at: string | null;
+  is_active: boolean;
 }
 
-export type CafeTableDetails = Pick<
-  CafeTable,
-  | "seat_number"
-  | "seat_type"
-  | "capacity"
-  | "table_shape"
-  | "table_size"
-  | "laptop_friendly"
-  | "has_power_outlet"
-  | "suitable_for"
->;
+export interface CafeTableDetails {
+  seat_number: string;
+  seat_type: string;
+  capacity: number;
+  table_shape: TableShape | null;
+  table_size: TableSize | null;
+  laptop_friendly: boolean | null;
+  has_power_outlet: boolean | null;
+  suitable_for: string[] | null;
+  table_type: TableType;
+  location_type: TableLocationType;
+  purposes: TablePurpose[];
+  special_features: TableSpecialFeature[];
+}
 
 export type CreateCafeTableInput = Pick<
   CafeTableDetails,
-  "seat_number" | "seat_type" | "capacity"
+  "seat_number" | "capacity" | "table_type" | "location_type"
 > &
   Partial<
     Pick<
       CafeTableDetails,
+      | "seat_type"
       | "table_shape"
       | "table_size"
       | "laptop_friendly"
       | "has_power_outlet"
       | "suitable_for"
+      | "purposes"
+      | "special_features"
     >
   >;
 
-export type EditCafeTableInput = Partial<CafeTableDetails>;
+export type EditCafeTableInput = Partial<
+  Omit<
+    CafeTableDetails,
+    "table_type" | "location_type" | "purposes" | "special_features"
+  >
+> & {
+  table_type?: TableType | null;
+  location_type?: TableLocationType | null;
+  purposes?: TablePurpose[] | null;
+  special_features?: TableSpecialFeature[] | null;
+};
+
+export interface ApprovedCafeBranch {
+  cafe_id: string;
+  cafe_name: string;
+  cafe_address: string;
+  latitude: number | null;
+  longitude: number | null;
+}
 
 export class SeatManagementError extends Error {
   constructor(
@@ -77,6 +154,10 @@ const occupancyStatuses: OccupancyStatus[] = [
 ];
 const tableShapes: TableShape[] = ["round", "square", "rectangular"];
 const tableSizes: TableSize[] = ["small", "medium", "large"];
+const tableTypes: readonly string[] = TABLE_TYPES;
+const locationTypes: readonly string[] = TABLE_LOCATION_TYPES;
+const tablePurposes: readonly string[] = TABLE_PURPOSES;
+const specialFeatures: readonly string[] = TABLE_SPECIAL_FEATURES;
 const detailFields = [
   "seat_number",
   "seat_type",
@@ -86,6 +167,10 @@ const detailFields = [
   "laptop_friendly",
   "has_power_outlet",
   "suitable_for",
+  "table_type",
+  "location_type",
+  "purposes",
+  "special_features",
 ] as const;
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -125,14 +210,14 @@ function validateCapacity(value: unknown): number {
 function validateDetails(
   input: CreateCafeTableInput | EditCafeTableInput,
   requireAll: boolean,
-): Partial<CafeTableDetails> {
+): Partial<EditCafeTableInput> {
   for (const key of Object.keys(input)) {
     if (!detailFields.includes(key as (typeof detailFields)[number])) {
       throw validationError(`${key} cannot be changed.`);
     }
   }
 
-  const details: Partial<CafeTableDetails> = {};
+  const details: Partial<EditCafeTableInput> = {};
   if (requireAll || "seat_number" in input) {
     details.seat_number = validateText(input.seat_number, "seat_number", 20);
   }
@@ -178,6 +263,49 @@ function validateDetails(
     }
     details.suitable_for = input.suitable_for;
   }
+  if ("table_type" in input) {
+    if (
+      input.table_type !== null &&
+      (!input.table_type || !tableTypes.includes(input.table_type))
+    ) {
+      throw validationError("table_type is not supported.");
+    }
+    details.table_type = input.table_type;
+  }
+  if ("location_type" in input) {
+    if (
+      input.location_type !== null &&
+      (!input.location_type || !locationTypes.includes(input.location_type))
+    ) {
+      throw validationError("location_type is not supported.");
+    }
+    details.location_type = input.location_type;
+  }
+  if ("purposes" in input) {
+    if (
+      (input.purposes !== null && !Array.isArray(input.purposes)) ||
+      (input.purposes &&
+      !input.purposes.every((value) => tablePurposes.includes(value))
+      )
+    ) {
+      throw validationError("purposes contains an unsupported value.");
+    }
+    details.purposes = input.purposes ? [...new Set(input.purposes)] : null;
+  }
+  if ("special_features" in input) {
+    if (
+      (input.special_features !== null &&
+        !Array.isArray(input.special_features)) ||
+      (input.special_features &&
+      !input.special_features.every((value) => specialFeatures.includes(value))
+      )
+    ) {
+      throw validationError("special_features contains an unsupported value.");
+    }
+    details.special_features = input.special_features
+      ? [...new Set(input.special_features)]
+      : null;
+  }
 
   if (!requireAll && Object.keys(details).length === 0) {
     throw validationError("At least one table field must be provided.");
@@ -218,6 +346,63 @@ async function getApprovedCafeIds(): Promise<string[]> {
   return [...new Set((data ?? []).flatMap(({ cafe_id }) => cafe_id ?? []))];
 }
 
+export async function listApprovedCafeBranches(): Promise<ApprovedCafeBranch[]> {
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+  if (authError) {
+    throw new SeatManagementError(
+      `Could not verify the authenticated user: ${authError.message}`,
+      "DATABASE_ERROR",
+    );
+  }
+  if (!user) {
+    throw new SeatManagementError("Sign in is required.", "AUTH_REQUIRED");
+  }
+
+  const { data: applications, error: applicationsError } = await supabase
+    .from("cafe_partners")
+    .select("cafe_id, cafe_name, cafe_address")
+    .eq("user_id", user.id)
+    .eq("status", "approved")
+    .not("cafe_id", "is", null);
+  if (applicationsError) {
+    throwDatabaseError("Listing approved café branches", applicationsError.message);
+  }
+
+  const uniqueApplications = [
+    ...new Map(
+      (applications ?? []).map((application) => [
+        application.cafe_id,
+        application,
+      ]),
+    ).values(),
+  ];
+  if (uniqueApplications.length === 0) return [];
+
+  const cafeIds = uniqueApplications.map((application) => application.cafe_id!);
+  const { data: cafes, error: cafesError } = await supabaseAnon
+    .from("cafes")
+    .select("id, latitude, longitude")
+    .in("id", cafeIds);
+  if (cafesError) {
+    throwDatabaseError("Loading public café coordinates", cafesError.message);
+  }
+
+  const cafesById = new Map((cafes ?? []).map((cafe) => [cafe.id, cafe]));
+  return uniqueApplications.map((application) => {
+    const cafe = cafesById.get(application.cafe_id!);
+    return {
+      cafe_id: application.cafe_id!,
+      cafe_name: application.cafe_name,
+      cafe_address: application.cafe_address,
+      latitude: cafe?.latitude ?? null,
+      longitude: cafe?.longitude ?? null,
+    };
+  });
+}
+
 async function requireApprovedCafe(cafeId: string): Promise<void> {
   validateUuid(cafeId, "cafe_id");
   const cafeIds = await getApprovedCafeIds();
@@ -243,14 +428,25 @@ function throwMissingRow(operation: string): never {
   );
 }
 
-export async function listApprovedCafeTables(): Promise<CafeTable[]> {
+export async function listApprovedCafeTables(
+  cafeId?: string,
+): Promise<CafeTable[]> {
   const cafeIds = await getApprovedCafeIds();
   if (cafeIds.length === 0) return [];
+  if (cafeId) {
+    validateUuid(cafeId, "cafe_id");
+    if (!cafeIds.includes(cafeId)) {
+      throw new SeatManagementError(
+        "No approved partner application was found for this café.",
+        "NOT_APPROVED",
+      );
+    }
+  }
 
   const { data, error } = await supabase
     .from("seats")
     .select("*")
-    .in("cafe_id", cafeIds)
+    .in("cafe_id", cafeId ? [cafeId] : cafeIds)
     .order("created_at", { ascending: true });
 
   if (error) throwDatabaseError("Listing café tables", error.message);
@@ -261,18 +457,35 @@ export async function createCafeTable(
   cafeId: string,
   input: CreateCafeTableInput,
 ): Promise<CafeTable> {
+  const [table] = await createCafeTables(cafeId, [input]);
+  return table;
+}
+
+export async function createCafeTables(
+  cafeId: string,
+  inputs: CreateCafeTableInput[],
+): Promise<CafeTable[]> {
   await requireApprovedCafe(cafeId);
-  const details = validateDetails(input, true);
+  if (!Array.isArray(inputs) || inputs.length < 1 || inputs.length > 50) {
+    throw validationError("Create between 1 and 50 tables at a time.");
+  }
+  const details = inputs.map((input) =>
+    validateDetails(
+      { ...input, seat_type: input.seat_type ?? input.table_type },
+      true,
+    ),
+  );
 
-  const { data, error } = await supabase
-    .from("seats")
-    .insert({ ...details, cafe_id: cafeId })
-    .select("*")
-    .maybeSingle();
+  const { data, error } = await supabase.rpc("create_cafe_tables", {
+    p_cafe_id: cafeId,
+    p_tables: details,
+  });
 
-  if (error) throwDatabaseError("Creating café table", error.message);
-  if (!data) throwMissingRow("Creating café table");
-  return data;
+  if (error) throwDatabaseError("Creating café tables", error.message);
+  if (!Array.isArray(data) || data.length !== details.length) {
+    throwMissingRow("Creating café tables");
+  }
+  return data as CafeTable[];
 }
 
 export async function editCafeTable(
@@ -322,25 +535,41 @@ export async function updateCafeTableAvailability(
   status: OccupancyStatus,
 ): Promise<CafeTable> {
   validateUuid(tableId, "table_id");
+  await updateCafeTablesAvailability(cafeId, [tableId], status);
+  const [table] = await listApprovedCafeTables(cafeId).then((tables) =>
+    tables.filter(({ id }) => id === tableId),
+  );
+  if (!table) throwMissingRow("Updating table availability");
+  return table;
+}
+
+export async function updateCafeTablesAvailability(
+  cafeId: string,
+  tableIds: string[],
+  status: OccupancyStatus,
+): Promise<void> {
+  validateUuid(cafeId, "cafe_id");
   if (!occupancyStatuses.includes(status)) {
     throw validationError(
       "occupancy_status must be unknown, available, occupied, or unavailable.",
     );
   }
+  if (
+    !Array.isArray(tableIds) ||
+    tableIds.length < 1 ||
+    tableIds.length > 100
+  ) {
+    throw validationError("Select between 1 and 100 tables.");
+  }
+  tableIds.forEach((tableId) => validateUuid(tableId, "table_id"));
   await requireApprovedCafe(cafeId);
 
-  const { data, error } = await supabase
-    .from("seats")
-    .update({
-      occupancy_status: status,
-      status_updated_at: new Date().toISOString(),
-    })
-    .eq("id", tableId)
-    .eq("cafe_id", cafeId)
-    .select("*")
-    .maybeSingle();
-
-  if (error) throwDatabaseError("Updating table availability", error.message);
-  if (!data) throwMissingRow("Updating table availability");
-  return data;
+  const { error } = await supabase.rpc("update_cafe_table_availability", {
+    p_cafe_id: cafeId,
+    p_seat_ids: tableIds,
+    p_status: status,
+  });
+  if (error) {
+    throwDatabaseError("Updating café table availability", error.message);
+  }
 }
