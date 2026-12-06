@@ -1,4 +1,4 @@
-import { supabase } from "./supabase";
+import { supabase, supabaseAnon } from "./supabase";
 
 export type ReservationStatus =
   | "pending"
@@ -36,10 +36,20 @@ export interface CafeReservation {
   created_at: string;
 }
 
+export interface CustomerReservationDetails extends Reservation {
+  cafe_name: string | null;
+  cafe_address: string | null;
+  seat_number: string | null;
+}
+
 export class ReservationServiceError extends Error {
   constructor(
     message: string,
-    public readonly code: "VALIDATION_ERROR" | "RPC_ERROR" | "EMPTY_RESPONSE",
+    public readonly code:
+      | "VALIDATION_ERROR"
+      | "RPC_ERROR"
+      | "DATABASE_ERROR"
+      | "EMPTY_RESPONSE",
   ) {
     super(message);
     this.name = "ReservationServiceError";
@@ -145,6 +155,82 @@ export async function listMyReservations(): Promise<Reservation[]> {
     );
   }
   return data as Reservation[];
+}
+
+export async function listMyReservationsWithDetails(): Promise<
+  CustomerReservationDetails[]
+> {
+  const reservations = await listMyReservations();
+  if (reservations.length === 0) return [];
+
+  const seatIds = [...new Set(reservations.map(({ seat_id }) => seat_id))];
+  const { data: seats, error: seatsError } = await supabase
+    .from("seats")
+    .select("id, cafe_id, seat_number")
+    .in("id", seatIds);
+
+  if (seatsError) {
+    throw new ReservationServiceError(
+      `Loading reservation table details failed: ${seatsError.message}`,
+      "DATABASE_ERROR",
+    );
+  }
+
+  const validSeats = (seats ?? []).filter(
+    (
+      seat,
+    ): seat is { id: string; cafe_id: string; seat_number: string } =>
+      typeof seat.id === "string" &&
+      typeof seat.cafe_id === "string" &&
+      typeof seat.seat_number === "string",
+  );
+  const seatById = new Map(
+    validSeats.map((seat) => [
+      seat.id,
+      {
+        cafeId: seat.cafe_id,
+        seatNumber: seat.seat_number,
+      },
+    ]),
+  );
+  const cafeIds = [...new Set([...seatById.values()].map(({ cafeId }) => cafeId))];
+  const { data: cafes, error: cafesError } = cafeIds.length
+    ? await supabaseAnon
+        .from("cafes")
+        .select("id, name, address")
+        .in("id", cafeIds)
+    : { data: [], error: null };
+
+  if (cafesError) {
+    throw new ReservationServiceError(
+      `Loading reservation café details failed: ${cafesError.message}`,
+      "DATABASE_ERROR",
+    );
+  }
+
+  const validCafes = (cafes ?? []).filter(
+    (cafe): cafe is { id: string; name: string; address: string } =>
+      typeof cafe.id === "string" &&
+      typeof cafe.name === "string" &&
+      typeof cafe.address === "string",
+  );
+  const cafeById = new Map(
+    validCafes.map((cafe) => [
+      cafe.id,
+      { name: cafe.name, address: cafe.address },
+    ]),
+  );
+
+  return reservations.map((reservation) => {
+    const seat = seatById.get(reservation.seat_id);
+    const cafe = seat ? cafeById.get(seat.cafeId) : undefined;
+    return {
+      ...reservation,
+      cafe_name: cafe?.name ?? null,
+      cafe_address: cafe?.address ?? null,
+      seat_number: seat?.seatNumber ?? null,
+    };
+  });
 }
 
 export async function cancelMyReservation(

@@ -1,5 +1,9 @@
 BEGIN;
 
+-- Replace this safe placeholder in a local, uncommitted copy with your own
+-- Supabase Auth user UUID before running the seed.
+SET LOCAL app.partner_user_id = '00000000-0000-0000-0000-000000000000';
+
 LOCK TABLE public.cafe_partners IN SHARE ROW EXCLUSIVE MODE;
 
 DO $$
@@ -13,21 +17,27 @@ DECLARE
     v_assignment_count INTEGER;
     v_existing_status TEXT;
 BEGIN
+    v_user_id := NULLIF(
+        current_setting('app.partner_user_id', true),
+        ''
+    )::UUID;
+
+    IF v_user_id IS NULL
+       OR v_user_id = '00000000-0000-0000-0000-000000000000'::UUID THEN
+        RAISE EXCEPTION
+            'Replace the safe app.partner_user_id placeholder with your own Supabase Auth user UUID before running this seed.';
+    END IF;
+
     SELECT COUNT(*)
     INTO v_user_count
     FROM auth.users
-    WHERE LOWER(email) = 'every.half@vn.com';
+    WHERE id = v_user_id;
 
     IF v_user_count <> 1 THEN
         RAISE EXCEPTION
-            'Expected one existing auth account for every.half@vn.com; found %.',
+            'Expected exactly one Supabase Auth user for app.partner_user_id; found %.',
             v_user_count;
     END IF;
-
-    SELECT id
-    INTO v_user_id
-    FROM auth.users
-    WHERE LOWER(email) = 'every.half@vn.com';
 
     SELECT COUNT(*)
     INTO v_source_count

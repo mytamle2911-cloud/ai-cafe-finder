@@ -826,6 +826,14 @@ export default function PartnerWorkspace({
     const userId = authenticatedUserIdRef.current;
     if (!branchId || !userId || !canAccessBranch(branchId, userId)) return;
     const version = workspaceVersion.current;
+    if (
+      action === "complete" &&
+      !window.confirm(
+        "Xác nhận khách đã rời bàn? Sau khi hoàn tất, bàn sẽ trở lại trạng thái có thể đặt.",
+      )
+    ) {
+      return;
+    }
     setReservationAction(reservation.reservation_id);
     setError("");
     setNotice("");
@@ -1503,9 +1511,9 @@ function ReservationList({
   ) => void;
 }) {
   const reservationStatus: Record<string, string> = {
-    pending: "Đang chờ xác nhận",
+    pending: "Chờ xác nhận",
     confirmed: "Đã giữ bàn",
-    checked_in: "Khách đã nhận bàn",
+    checked_in: "Khách đang sử dụng bàn",
     completed: "Đã hoàn tất",
     rejected: "Đã từ chối",
     cancelled: "Đã hủy",
@@ -1530,6 +1538,9 @@ function ReservationList({
               <p className="mt-3 text-xs text-[#6D6661]">
                 Hạn giữ chỗ: {formatDeadline(reservation.expires_at)}
               </p>
+              <p className="mt-2 text-xs font-medium text-[#542C2D]">
+                Mã lượt đặt: {reservation.reservation_id.slice(0, 8)}
+              </p>
               {reservation.status === "pending" && (
                 <div className="mt-4 flex gap-2">
                   <button type="button" disabled={actionBusy === reservation.reservation_id} onClick={() => onAction(reservation, "confirm")} className="rounded-lg bg-[#542C2D] px-3 py-2 text-xs text-white">Xác nhận</button>
@@ -1537,10 +1548,10 @@ function ReservationList({
                 </div>
               )}
               {reservation.status === "confirmed" && (
-                <button type="button" disabled={actionBusy === reservation.reservation_id} onClick={() => onAction(reservation, "check-in")} className="mt-4 rounded-lg bg-[#542C2D] px-3 py-2 text-xs text-white">Khách nhận bàn</button>
+                <button type="button" disabled={actionBusy === reservation.reservation_id} onClick={() => onAction(reservation, "check-in")} className="mt-4 rounded-lg bg-[#542C2D] px-3 py-2 text-xs text-white">Xác nhận khách đã đến</button>
               )}
               {reservation.status === "checked_in" && (
-                <button type="button" disabled={actionBusy === reservation.reservation_id} onClick={() => onAction(reservation, "complete")} className="mt-4 rounded-lg bg-[#542C2D] px-3 py-2 text-xs text-white">Hoàn tất lượt đặt</button>
+                <button type="button" disabled={actionBusy === reservation.reservation_id} onClick={() => onAction(reservation, "complete")} className="mt-4 rounded-lg bg-[#542C2D] px-3 py-2 text-xs text-white">Khách đã rời bàn</button>
               )}
             </article>
           ))}

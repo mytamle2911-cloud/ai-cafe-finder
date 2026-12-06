@@ -1,4 +1,20 @@
 -- Read-only preflight for migration 009 and the subsequent Every Half seeds.
+-- Replace this safe placeholder in a local, uncommitted copy with your own
+-- Supabase Auth user UUID before running the script.
+BEGIN;
+SET LOCAL app.partner_user_id = '00000000-0000-0000-0000-000000000000';
+
+DO $$
+BEGIN
+    IF current_setting('app.partner_user_id', true) IS NULL
+       OR current_setting('app.partner_user_id', true)
+            = '00000000-0000-0000-0000-000000000000' THEN
+        RAISE EXCEPTION
+            'Replace the safe app.partner_user_id placeholder with your own Supabase Auth user UUID before running this check.';
+    END IF;
+END;
+$$;
+
 SELECT
     to_regclass('public.cafes') IS NOT NULL AS cafes_table_exists,
     EXISTS (
@@ -61,14 +77,14 @@ SELECT
     (
         SELECT COUNT(*)
         FROM auth.users
-        WHERE LOWER(email) = 'every.half@vn.com'
-    ) AS every_half_auth_user_count,
+        WHERE id = current_setting('app.partner_user_id', true)::UUID
+    ) AS configured_auth_user_count,
     (
         SELECT COUNT(*)
         FROM public.cafe_partners AS cp
         JOIN public.cafes AS cafe ON cafe.id = cp.cafe_id
         JOIN auth.users AS users ON users.id = cp.user_id
-        WHERE LOWER(users.email) = 'every.half@vn.com'
+        WHERE users.id = current_setting('app.partner_user_id', true)::UUID
           AND cafe.name = 'Every Half Coffee Roasters – Tú Xương'
           AND cp.status = 'approved'
     ) AS approved_tu_xuong_relationship_count,
@@ -95,3 +111,5 @@ SELECT
             HAVING COUNT(*) > 1
         ) AS duplicate_names
     ) AS duplicate_target_name_groups;
+
+COMMIT;

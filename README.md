@@ -1,106 +1,195 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# cà phuê
 
-## Partner management release notes
+**A café discovery and reservation MVP, under active development.**
 
-The partner workspace uses the schema and RPCs defined in
-`database/migrations/008_partner_table_management.sql`. Apply that migration
-after migrations 001–007 before deploying code that depends on standardized
-table attributes and bulk table/availability operations. The migration for this
-sprint has been applied to the current Supabase project.
+> This is a portfolio/demo project, not a production service. Café listings,
+> partner accounts, approvals, and reservation states may include public
+> business details or development/UAT data. They do not establish real café
+> partnerships, endorsements, or a production deployment.
 
-Before production deployment, address or explicitly accept these limitations:
+## Product overview
 
-- Reservation Management UI end-to-end UAT is deferred until the Customer
-  Reservation UI is implemented.
-- Legacy table metadata compatibility has not been tested against existing
-  legacy records.
-- Multi-branch registration duplicate prevention is not yet guaranteed by a
-  database uniqueness constraint.
-- Identify and clean up tables created during manual UAT before production
-  deployment.
+Finding a café that suits a particular visit can require checking multiple
+listings for location, amenities, seating, and whether a suitable table is
+available. cà phuê explores bringing those details together so customers can
+compare cafés and request a table from one place.
 
-## Customer Experience Sprint preparation
+The project includes separate customer, café-partner, and administrator
+workflows. It is an MVP for demonstrating product and engineering work; it is
+not intended to process real bookings.
 
-The café data model supports optional `brand_slug` grouping and ordered,
-branch-specific `image_urls`; legacy `image_url` remains available as the
-primary-image field. A `NULL` brand slug means the café remains independent.
-The upcoming discovery experience must:
+## Core features
 
-- Show one discovery card per brand and default to the nearest matching branch
-  when valid user coordinates are available; otherwise use a deterministic
-  fallback branch.
-- Expand multi-branch cards to show branch options. Selecting another branch
-  updates its images, address, rating, distance, and branch-specific
-  availability.
-- Provide each branch's own swipeable image carousel, navigation arrows, and
-  pagination indicators. Reset the carousel when switching branches.
-- Navigate single-branch cafés directly to their detail page.
-- Never display unknown availability as zero available tables.
+- Discover cafés by name, address, area, price, amenities, and table
+  requirements.
+- Group branches under a brand, show branch-specific photos, and switch
+  branches without losing the relevant discovery context.
+- Check table availability and distinguish unavailable data from a confirmed
+  no-match result.
+- Optionally interpret natural-language search through an authenticated API
+  route and return structured filters.
+- Submit and review reservation requests, including cancellation where allowed
+  by the reservation state.
+- Let café partners apply for access, manage table details and availability,
+  and handle reservation requests.
+- Let administrators review partner applications and approve or reject them.
 
-Migration and dataset preparation are kept separate from frontend work:
-the ordered scripts are `database/migrations/009_cafe_brand_and_images.sql`,
-`database/seeds/002_every_half_branches.sql`, and
-`database/seeds/003_assign_every_half_partner_branches.sql`. The migration and
-seeds have been applied to the live database. Review the initial checks in
-`database/preflight/009_cafe_brand_and_images.sql`; after the SQL Editor
-execution issue, use `database/preflight/009_recovery_check.sql` to inspect
-current state and `database/preflight/009_final_verification.sql` for final
-read-only assertions.
+## Screenshot
 
-Execution history: the first consolidated SQL attempt failed with
-`42P01: relation "_every_half_cafe_snapshot" does not exist` during its final
-assertions. The recovery check then confirmed that the intended migration,
-branch records, image metadata, and partner assignments were applied, and the
-separate final read-only verification passed. The replacement atomic `DO`
-script prepared during troubleshooting was **not** executed and is not retained
-as an execution path. The initial database preflight passed all 13 checks.
-Partner Dashboard regression UAT subsequently passed all six reported
-scenarios, including management of all three approved branches by the existing
-Every Half account.
+![Customer café discovery page](./public/screenshots/discovery-overview.webp)
 
-The branch names and coordinates in the seed use the supplied
-[Phạm Ngọc Thạch Google Maps listing](https://share.google/mJLzr2n4XAxH5mve9)
-and [Thảo Điền Google Maps listing](https://share.google/3T6yuHxn7wnPlujxk).
-The addresses and daily hours (07:00–21:30) were supplied from the
-[official Every Half locations page](https://www.everyhalf.vn/location), and
-the [official site](https://everyhalf.vn) confirms the brand. `opening_hours`
-uses a JSON object keyed by lowercase English weekday names, with 24-hour
-`HH:MM-HH:MM` values. Ratings, review counts, Google Place IDs, amenities, and
-availability remain unset. The seven source photos have WebP file signatures
-despite `.jpg` names; MIME-correct `.webp` copies are used by the seed, and the
-original files are left untouched.
+Local development preview captured at an 835 CSS-pixel viewport. Catalogue and
+availability content is development/UAT data, not a live booking guarantee.
 
-## Getting Started
+## Workflows
 
-First, run the development server:
+### Customer
+
+1. Browse the café catalogue and refine results using location, amenities,
+   price, and table preferences.
+2. Open a café or branch, check available tables, and submit a reservation
+   request when signed in.
+3. Review reservation status or cancel an eligible request from the
+   reservations page.
+
+### Partner
+
+1. Create an account and submit a partner application for an existing café or
+   provide details for a new café.
+2. After an administrator approves access, manage permitted café tables and
+   availability in the partner workspace.
+3. Review and update reservations for cafés the account is approved to manage.
+
+### Admin
+
+1. Sign in with an account that has an administrator record.
+2. Review partner applications and approve or reject them, with a reason when
+   rejecting.
+
+These are implemented product flows, not claims that real businesses currently
+use the service.
+
+## Technology and architecture
+
+- **Web:** Next.js App Router, React, TypeScript, and Tailwind CSS.
+- **Data and identity:** Supabase Auth and PostgreSQL, accessed through the
+  Supabase JavaScript client.
+- **Search:** An optional server-side OpenAI Responses API integration for
+  natural-language intent parsing. Structured output is validated before it is
+  used to query café data.
+
+The home page loads the public café catalogue from Supabase and renders the
+customer discovery experience. Interactive customer, partner, and admin
+screens use authenticated Supabase sessions. The `/api/search` route validates
+the request, verifies the user session, optionally calls the AI provider, and
+then uses the resulting filters to search the catalogue and table inventory.
+Reservation and table-management operations use the existing database
+functions and access policies.
+
+## Database and security
+
+The ordered schema migrations are in `database/migrations/001_*.sql` through
+`database/migrations/009_*.sql`. The archived `.original` files are historical
+copies and are not part of the migration sequence. SQL under `database/seeds/`
+is separate from schema setup and may write data; review each seed before use.
+
+The schema uses Supabase Auth user IDs, PostgreSQL Row Level Security (RLS),
+and database-side checks for customer ownership, approved partner access, and
+administrator access. Public catalogue reads use the public/anonymous role.
+Database functions that perform privileged operations must be reviewed
+alongside their grants and authorization checks; these controls are not a
+substitute for a production security assessment.
+
+Never put a Supabase service-role key in the browser or commit credentials.
+The application uses a public Supabase URL and publishable/anon key, which
+still need to be protected from accidental misuse through correct RLS policies.
+`.env*` files are excluded by `.gitignore`.
+
+### Partner SQL account input
+
+`database/seeds/003_assign_every_half_partner_branches.sql` and the three
+`database/preflight/009_*.sql` scripts use a safe zero-UUID placeholder in
+`SET LOCAL app.partner_user_id`. Before running one, replace the placeholder
+in a **local, uncommitted copy** with your own Supabase Auth user UUID and run
+the entire file in one execution. The scripts stop if the placeholder is
+unchanged.
+
+The seed is a write operation: it creates partner relationships and copies the
+configured user's name, phone, and position from an existing approved source
+relationship. Use only your own authorized account in a disposable/development
+project after reviewing the SQL. Do not run it against a live project as part
+of setup. The preflight, recovery, and verification files are read-only apart
+from their transaction-local setting.
+
+## Local setup
+
+### Prerequisites
+
+- Node.js compatible with the installed Next.js version.
+- A Supabase project for local/development data.
+- An OpenAI API key and model name only if you want to test natural-language
+  search. That integration may incur provider charges.
+
+### Install and configure
+
+```bash
+npm ci
+```
+
+Create `.env.local` in the project root (it is ignored by Git) and set:
+
+```dotenv
+NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY
+
+# Optional; both are required to enable natural-language AI search.
+OPENAI_API_KEY=
+OPENAI_MODEL=
+```
+
+Use your own development-project values. Do not add a service-role key or a
+real credential to this repository. Do not run the seed scripts against a
+production/live database.
+
+Apply the non-archived migrations in numerical order to a disposable Supabase
+project. Review and apply seed files only when their data and effects are
+intended. The application requires café data and the corresponding schema to
+be present before its database-backed workflows can be exercised.
+
+Start the app:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Validation
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Run the available repository checks:
 
-## Learn More
+```bash
+npm run lint
+npm run build
+npx tsc --noEmit --incremental false
+```
 
-To learn more about Next.js, take a look at the following resources:
+There is currently no automated test script or checked-in test suite. Manual
+acceptance remains important, especially authenticated reservation and
+cancellation, partner table/reservation management, admin review, and
+availability behavior against the intended development database.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Development status and remaining checks
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+This MVP is under development. Customer discovery and responsive-card
+regressions have received targeted validation, but that does not constitute
+full end-to-end acceptance or production readiness. Outstanding work includes:
 
-## Deploy on Vercel
+- Final manual acceptance for customer, partner, and admin workflows.
+- Live AI-provider validation, performed only when an authorized key and
+  budget are available.
+- Review and cleanup of development/UAT database records before any future
+  production consideration.
+- A broader production-readiness and security review.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+No production deployment or real café partnership is claimed.

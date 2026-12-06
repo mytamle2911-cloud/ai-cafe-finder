@@ -1,6 +1,22 @@
 -- Read-only verification after 004_every_half_atomic_setup.sql succeeds.
 -- jsonb row access keeps the checks runnable even when a new column is absent;
 -- absent or NULL required values evaluate to FALSE.
+-- Replace this safe placeholder in a local, uncommitted copy with your own
+-- Supabase Auth user UUID before running the script.
+BEGIN;
+SET LOCAL app.partner_user_id = '00000000-0000-0000-0000-000000000000';
+
+DO $$
+BEGIN
+    IF current_setting('app.partner_user_id', true) IS NULL
+       OR current_setting('app.partner_user_id', true)
+            = '00000000-0000-0000-0000-000000000000' THEN
+        RAISE EXCEPTION
+            'Replace the safe app.partner_user_id placeholder with your own Supabase Auth user UUID before running this check.';
+    END IF;
+END;
+$$;
+
 WITH target_names(name) AS (
     VALUES
         ('Every Half Coffee Roasters – Tú Xương'),
@@ -10,7 +26,7 @@ WITH target_names(name) AS (
 target_user AS (
     SELECT id
     FROM auth.users
-    WHERE LOWER(email) = 'every.half@vn.com'
+    WHERE id = current_setting('app.partner_user_id', true)::UUID
 ),
 all_branches AS (
     SELECT cafe.id, cafe.name, to_jsonb(cafe) AS row_data
@@ -158,3 +174,5 @@ SELECT
         JOIN all_branches AS cafe ON cafe.id = partner.cafe_id
         WHERE partner.status IS DISTINCT FROM 'approved'
     ) = 0 AS no_unapproved_every_half_relationships;
+
+COMMIT;

@@ -10,7 +10,7 @@ export type CafeAvailabilityStatus =
   | "available"
   | "unavailable";
 
-export interface CafeDiscoveryData {
+export interface CafeBranch {
   id: string;
   name: string;
   address: string;
@@ -18,6 +18,8 @@ export interface CafeDiscoveryData {
   description: string | null;
   price_range: string | null;
   image_url: string | null;
+  image_urls: string[] | null;
+  brand_slug: string | null;
   latitude: number | null;
   longitude: number | null;
   rating: number | null;
@@ -25,6 +27,9 @@ export interface CafeDiscoveryData {
   has_wifi: boolean | null;
   has_power_outlets: boolean | null;
   is_laptop_friendly: boolean | null;
+}
+
+export interface CafeDiscoveryData extends CafeBranch {
   distanceKm: number | null;
   availabilityStatus: CafeAvailabilityStatus;
   matchingBookableTableCount: number | null;
@@ -55,7 +60,7 @@ export class CafeSearchError extends Error {
 }
 
 const cafeFields =
-  "id,name,address,area,description,price_range,image_url,latitude,longitude,rating,review_count,has_wifi,has_power_outlets,is_laptop_friendly";
+  "id,name,address,area,description,price_range,image_url,image_urls,brand_slug,latitude,longitude,rating,review_count,has_wifi,has_power_outlets,is_laptop_friendly";
 
 const earthRadiusKm = 6371;
 
@@ -248,12 +253,7 @@ export async function searchCafes(
     filters.latitude !== undefined && filters.longitude !== undefined;
   const latitude = filters.latitude;
   const longitude = filters.longitude;
-  const cafes = ((data ?? []) as Omit<
-    CafeDiscoveryData,
-    | "distanceKm"
-    | "availabilityStatus"
-    | "matchingBookableTableCount"
-  >[]).map((cafe): CafeDiscoveryData => {
+  const cafes = ((data ?? []) as CafeBranch[]).map((cafe): CafeDiscoveryData => {
       const cafeLatitude = cafe.latitude;
       const cafeLongitude = cafe.longitude;
       const hasCafeCoordinates =

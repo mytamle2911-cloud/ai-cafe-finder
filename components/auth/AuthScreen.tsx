@@ -31,6 +31,17 @@ function getErrorMessage(error: AuthError) {
   );
 }
 
+function getSafeNextPath(value: string | null): string | null {
+  if (value === "/" || value === "/reservations") return value;
+  if (
+    value &&
+    /^\/cafes\/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value)
+  ) {
+    return value;
+  }
+  return null;
+}
+
 function RoleIcon({ role }: { role: AccountType }) {
   if (role === "customer") {
     return (
@@ -155,6 +166,7 @@ export function AuthScreen({
   const router = useRouter();
   const searchParams = useSearchParams();
   const queryRole = searchParams.get("role");
+  const nextPath = getSafeNextPath(searchParams.get("next"));
   const initialRole =
     queryRole === "customer" || queryRole === "partner" ? queryRole : null;
   const [username, setUsername] = useState("");
@@ -168,6 +180,14 @@ export function AuthScreen({
   const accountType = selectedRole ?? initialRole;
   const [showRegistration, setShowRegistration] = useState(false);
   const [roleMismatchMessage, setRoleMismatchMessage] = useState("");
+
+  function getAuthLink(path: string): string {
+    const params = new URLSearchParams();
+    if (accountType) params.set("role", accountType);
+    if (nextPath) params.set("next", nextPath);
+    const query = params.toString();
+    return query ? `${path}?${query}` : path;
+  }
 
   function changeAccountType(role: AccountType) {
     setSelectedRole(role);
@@ -226,7 +246,7 @@ export function AuthScreen({
       }
 
       if (result.data.session && isSignUp) {
-        router.replace("/");
+        router.replace(nextPath ?? "/");
         router.refresh();
         return;
       }
@@ -288,7 +308,7 @@ export function AuthScreen({
           return;
         }
 
-        router.replace(isPartner ? "/partner" : "/");
+        router.replace(isPartner ? "/partner" : nextPath ?? "/");
         router.refresh();
         return;
       }
@@ -354,7 +374,7 @@ export function AuthScreen({
               Đã có tài khoản?{" "}
               <Link
                 className="font-medium text-[#542C2D] underline decoration-[#542C2D]/50 underline-offset-4 hover:decoration-[#542C2D]"
-                href={`/sign-in${accountType ? `?role=${accountType}` : ""}`}
+                href={getAuthLink("/sign-in")}
               >
                 Đăng nhập
               </Link>
@@ -563,7 +583,7 @@ export function AuthScreen({
             {isSignUp ? "Đã có tài khoản?" : "Bạn chưa có tài khoản?"}{" "}
             <Link
               className="font-medium text-[#542C2D] underline decoration-[#542C2D]/50 underline-offset-4 hover:decoration-[#542C2D]"
-              href={`${isSignUp ? "/sign-in" : "/sign-up"}${accountType ? `?role=${accountType}` : ""}`}
+              href={getAuthLink(isSignUp ? "/sign-in" : "/sign-up")}
             >
               {isSignUp ? "Đăng nhập" : "Đăng ký"}
             </Link>
