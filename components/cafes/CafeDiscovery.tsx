@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { getCafeImages } from "@/lib/cafe-images";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 export type Cafe = {
@@ -20,14 +21,6 @@ type Filters = {
 };
 
 const EMPTY_FILTERS: Filters = { areas: [], prices: [] };
-
-const CAFE_PHOTOS: Record<string, string> = {
-  "Cott.ON Hub (Coworking and Cafe)": "/cafes/cotton.JPG",
-  "Every Half Coffee Roasters – Tú Xương": "/cafes/everyhalf.JPG",
-  "Hoff Specialty Coffee by BeanHop – Võ Thị Sáu": "/cafes/hoff.JPG",
-  "Make Room Café – Nguyễn Bỉnh Khiêm": "/cafes/makeroom.JPG",
-  "Sipply Coffee Roastery": "/cafes/sipply.JPG",
-};
 
 function filterCafes(cafes: Cafe[], filters: Filters) {
   return cafes.filter((cafe) => {
@@ -284,13 +277,13 @@ export function CafeDiscovery({ cafes }: { cafes: Cafe[] }) {
               className="cafe-card flex h-full flex-col overflow-hidden transition-colors hover:border-[#542C2D]"
             >
               <div className="cafe-card-photo relative aspect-[4/3] overflow-hidden bg-[#F3F0E9]">
-                {CAFE_PHOTOS[cafe.name] ? (
+                {getCafeImages(cafe)[0] ? (
                   <Image
                     alt={`Ảnh ${cafe.name}`}
                     className="object-cover"
                     fill
                     sizes="(min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw"
-                    src={CAFE_PHOTOS[cafe.name]}
+                    src={getCafeImages(cafe)[0]}
                   />
                 ) : (
                   <div

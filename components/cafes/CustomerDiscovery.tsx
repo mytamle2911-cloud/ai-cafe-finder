@@ -7,6 +7,7 @@ import {
   calculateDistanceKm,
   type CafeBranch,
 } from "@/lib/cafes";
+import { groupDiscoveryBranches, type CafeGroup } from "@/lib/discovery-groups";
 import { getCafeImages } from "@/lib/cafe-images";
 import {
   findAvailableCafeTables,
@@ -17,7 +18,6 @@ import { SeatManagementError, type TablePurpose } from "@/lib/seats";
 import { supabase } from "@/lib/supabase";
 
 type Coordinates = { latitude: number; longitude: number };
-type CafeGroup = { key: string; title: string; branches: CafeBranch[] };
 type AiSearchPayload = {
   status?: string;
   cafes?: unknown;
@@ -90,20 +90,6 @@ function isValidCoordinates(
   );
 }
 
-function stableBranchSort(a: CafeBranch, b: CafeBranch): number {
-  return (
-    a.name.localeCompare(b.name, "vi") ||
-    a.address.localeCompare(b.address, "vi") ||
-    a.id.localeCompare(b.id)
-  );
-}
-
-function getGroupTitle(cafe: CafeBranch): string {
-  return cafe.brand_slug
-    ? cafe.name.split(" – ")[0] || cafe.name
-    : cafe.name;
-}
-
 function branchDistance(
   branch: CafeBranch,
   coordinates: Coordinates | null,
@@ -111,7 +97,8 @@ function branchDistance(
   if (
     !isValidCoordinates(coordinates) ||
     branch.latitude === null ||
-    branch.longitude === null
+    branch.longitude === null ||
+    !isValidCoordinates({ latitude: branch.latitude, longitude: branch.longitude })
   ) {
     return null;
   }
@@ -127,48 +114,6 @@ function formatDistance(distanceKm: number): string {
   return distanceKm < 1
     ? `${Math.round(distanceKm * 1000)} m`
     : `${distanceKm.toFixed(1)} km`;
-}
-
-function groupBranches(
-  cafes: CafeBranch[],
-  coordinates: Coordinates | null,
-  radiusKm: number | null,
-): CafeGroup[] {
-  const groups = new Map<string, CafeBranch[]>();
-  for (const cafe of cafes) {
-    const key = cafe.brand_slug ? `brand:${cafe.brand_slug}` : `cafe:${cafe.id}`;
-    groups.set(key, [...(groups.get(key) ?? []), cafe]);
-  }
-
-  return [...groups.entries()]
-    .map(([key, branches]) => {
-      const sortedBranches = [...branches].sort((a, b) => {
-        const distanceA = branchDistance(a, coordinates);
-        const distanceB = branchDistance(b, coordinates);
-        if (distanceA !== null || distanceB !== null) {
-          if (distanceA === null) return 1;
-          if (distanceB === null) return -1;
-          return distanceA - distanceB || stableBranchSort(a, b);
-        }
-        return stableBranchSort(a, b);
-      });
-
-      const visibleBranches =
-        radiusKm === null || !isValidCoordinates(coordinates)
-          ? sortedBranches
-          : sortedBranches.filter((branch) => {
-              const distance = branchDistance(branch, coordinates);
-              return distance !== null && distance <= radiusKm;
-            });
-
-      return {
-        key,
-        title: getGroupTitle(sortedBranches[0]),
-        branches: visibleBranches,
-      };
-    })
-    .filter((group) => group.branches.length > 0)
-    .sort((a, b) => a.title.localeCompare(b.title, "vi"));
 }
 
 export function CafeImageCarousel({
@@ -293,6 +238,7 @@ function CafeCard({
   group,
   branch,
   coordinates,
+  distanceKm,
   showBranches,
   onToggleBranches,
   onSelect,
@@ -300,6 +246,7 @@ function CafeCard({
   group: CafeGroup;
   branch: CafeBranch;
   coordinates: Coordinates | null;
+  distanceKm: number | null;
   showBranches: boolean;
   onToggleBranches: () => void;
   onSelect: (branchId: string) => void;
@@ -351,7 +298,6 @@ function CafeCard({
   const checkAvailability = () =>
     setAvailabilityRefresh((revision) => revision + 1);
 
-  const distance = branchDistance(branch, coordinates);
   const detailParams = new URLSearchParams();
   if (isValidCoordinates(coordinates)) {
     detailParams.set("lat", String(coordinates.latitude));
@@ -363,8 +309,8 @@ function CafeCard({
 
   return (
     <article className="flex min-w-0 flex-col rounded-md border border-[#D7D4CE] bg-[#FFFEFC]">
-      <div className="overflow-hidden rounded-t-[5px]">
-        <CafeImageCarousel branch={branch} images={images} />
+      <div className="shrink-0 overflow-hidden rounded-t-[5px]">
+        <CafeImageCarousel branch={branch} images={images} key={branch.id} />
       </div>
       <div className="flex flex-1 flex-col p-5">
         <div className="flex items-start justify-between gap-3">
@@ -400,8 +346,8 @@ function CafeCard({
           {branch.price_range && (
             <span className="break-words">{branch.price_range}</span>
           )}
-          {distance !== null && (
-            <span className="break-words">Cách bạn {formatDistance(distance)}</span>
+          {distanceKm !== null && (
+            <span className="break-words">Cách bạn {formatDistance(distanceKm)}</span>
           )}
         </div>
 
@@ -470,7 +416,7 @@ function CafeCard({
 
         <div className="mt-auto pt-5">
           <Link
-            className="button-primary w-full"
+            className="button-primary w-full text-center"
             href={`/cafes/${encodeURIComponent(branch.id)}${detailQuery}`}
           >
             Xem quán và chọn bàn
@@ -626,8 +572,13 @@ export function CustomerDiscovery({ cafes }: { cafes: CafeBranch[] }) {
     wifiOnly,
   ]);
   const groups = useMemo(
-    () => groupBranches(filteredCafes, coordinates, radiusKm),
-    [coordinates, filteredCafes, radiusKm],
+    () => groupDiscoveryBranches(
+      filteredCafes,
+      (branch) => branchDistance(branch, coordinates),
+      isValidCoordinates(coordinates) ? radiusKm : null,
+      selectedBranches,
+    ),
+    [coordinates, filteredCafes, radiusKm, selectedBranches],
   );
 
   function locateUser(applyNearbyRadius = false) {
@@ -1008,41 +959,29 @@ export function CustomerDiscovery({ cafes }: { cafes: CafeBranch[] }) {
           </p>
         </div>
       ) : groups.length > 0 ? (
-        <div
-          className={`cafe-discovery-grid ${
-            expandedBranchGroupKey ? "cafe-discovery-grid--expanded" : ""
-          }`}
-        >
-          {groups.map((group) => {
-            const chosenId = selectedBranches[group.key];
-            const branch =
-              group.branches.find(({ id }) => id === chosenId) ??
-              group.branches[0];
-            const showBranches = expandedBranchGroupKey === group.key;
-            return (
-              <CafeCard
-                branch={branch}
-                coordinates={coordinates}
-                group={group}
-                key={`${group.key}:${branch.id}`}
-                onToggleBranches={() =>
-                  setExpandedBranchGroupKey((current) =>
-                    current === group.key ? null : group.key,
-                  )
-                }
-                onSelect={(branchId) =>
-                  {
-                    setSelectedBranches((current) => ({
-                      ...current,
-                      [group.key]: branchId,
-                    }));
-                    setExpandedBranchGroupKey(null);
-                  }
-                }
-                showBranches={showBranches}
-              />
-            );
-          })}
+        <div className="cafe-discovery-grid">
+          {groups.map(({ group, branch, distanceKm }) => (
+            <CafeCard
+              branch={branch}
+              coordinates={coordinates}
+              distanceKm={distanceKm}
+              group={group}
+              key={group.key}
+              onToggleBranches={() =>
+                setExpandedBranchGroupKey((current) =>
+                  current === group.key ? null : group.key,
+                )
+              }
+              onSelect={(branchId) => {
+                setSelectedBranches((current) => ({
+                  ...current,
+                  [group.key]: branchId,
+                }));
+                setExpandedBranchGroupKey(null);
+              }}
+              showBranches={expandedBranchGroupKey === group.key}
+            />
+          ))}
         </div>
       ) : (
         <div className="rounded-md border border-[#D7D4CE] bg-[#FFFEFC] px-6 py-14 text-center">

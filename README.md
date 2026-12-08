@@ -1,195 +1,96 @@
 # cà phuê
 
-**A café discovery and reservation MVP, under active development.**
+cà phuê is a Vietnamese-language portfolio MVP for finding cafés and trying a
+simulated table reservation. The hosted demo catalog has **13 brands, 25 café
+branches, and 198 simulated tables**.
 
-> This is a portfolio/demo project, not a production service. Café listings,
-> partner accounts, approvals, and reservation states may include public
-> business details or development/UAT data. They do not establish real café
-> partnerships, endorsements, or a production deployment.
-
-## Product overview
-
-Finding a café that suits a particular visit can require checking multiple
-listings for location, amenities, seating, and whether a suitable table is
-available. cà phuê explores bringing those details together so customers can
-compare cafés and request a table from one place.
-
-The project includes separate customer, café-partner, and administrator
-workflows. It is an MVP for demonstrating product and engineering work; it is
-not intended to process real bookings.
-
-## Core features
-
-- Discover cafés by name, address, area, price, amenities, and table
-  requirements.
-- Group branches under a brand, show branch-specific photos, and switch
-  branches without losing the relevant discovery context.
-- Check table availability and distinguish unavailable data from a confirmed
-  no-match result.
-- Optionally interpret natural-language search through an authenticated API
-  route and return structured filters.
-- Submit and review reservation requests, including cancellation where allowed
-  by the reservation state.
-- Let café partners apply for access, manage table details and availability,
-  and handle reservation requests.
-- Let administrators review partner applications and approve or reject them.
-
-## Screenshot
-
-![Customer café discovery page](./public/screenshots/discovery-overview.webp)
-
-Local development preview captured at an 835 CSS-pixel viewport. Catalogue and
-availability content is development/UAT data, not a live booking guarantee.
+Café names and addresses describe real places. Published coordinates come from
+the documented catalog sources. Table inventories, availability, and reservations
+are simulated. Demo partner accounts and approvals represent neither café owners
+nor business partnerships. The discovery and booking screens disclose the
+simulation before customers submit a request.
 
 ## Workflows
 
-### Customer
+- **Customer** — Browse real café listings, group and switch branches, filter by
+  preferences, and sort nearby results by the displayed branch’s distance.
+  Sign in to request a simulated reservation, track its status, or cancel when
+  allowed.
+- **Partner** — Sign in with a demo account, switch among approved branches,
+  update table availability, and confirm, check in, or complete simulated
+  reservations.
+- **Administrator** — Review partner applications. Approved access is scoped to
+  each assigned branch.
+- **AI search** — An authenticated customer can describe a visit in natural
+  language. The optional AI integration interprets the request as structured
+  filters. The application checks café and table data separately.
 
-1. Browse the café catalogue and refine results using location, amenities,
-   price, and table preferences.
-2. Open a café or branch, check available tables, and submit a reservation
-   request when signed in.
-3. Review reservation status or cancel an eligible request from the
-   reservations page.
+## Architecture
 
-### Partner
-
-1. Create an account and submit a partner application for an existing café or
-   provide details for a new café.
-2. After an administrator approves access, manage permitted café tables and
-   availability in the partner workspace.
-3. Review and update reservations for cafés the account is approved to manage.
-
-### Admin
-
-1. Sign in with an account that has an administrator record.
-2. Review partner applications and approve or reject them, with a reason when
-   rejecting.
-
-These are implemented product flows, not claims that real businesses currently
-use the service.
-
-## Technology and architecture
-
-- **Web:** Next.js App Router, React, TypeScript, and Tailwind CSS.
-- **Data and identity:** Supabase Auth and PostgreSQL, accessed through the
-  Supabase JavaScript client.
-- **Search:** An optional server-side OpenAI Responses API integration for
-  natural-language intent parsing. Structured output is validated before it is
-  used to query café data.
-
-The home page loads the public café catalogue from Supabase and renders the
-customer discovery experience. Interactive customer, partner, and admin
-screens use authenticated Supabase sessions. The `/api/search` route validates
-the request, verifies the user session, optionally calls the AI provider, and
-then uses the resulting filters to search the catalogue and table inventory.
-Reservation and table-management operations use the existing database
-functions and access policies.
-
-## Database and security
-
-The ordered schema migrations are in `database/migrations/001_*.sql` through
-`database/migrations/009_*.sql`. The archived `.original` files are historical
-copies and are not part of the migration sequence. SQL under `database/seeds/`
-is separate from schema setup and may write data; review each seed before use.
-
-The schema uses Supabase Auth user IDs, PostgreSQL Row Level Security (RLS),
-and database-side checks for customer ownership, approved partner access, and
-administrator access. Public catalogue reads use the public/anonymous role.
-Database functions that perform privileged operations must be reviewed
-alongside their grants and authorization checks; these controls are not a
-substitute for a production security assessment.
-
-Never put a Supabase service-role key in the browser or commit credentials.
-The application uses a public Supabase URL and publishable/anon key, which
-still need to be protected from accidental misuse through correct RLS policies.
-`.env*` files are excluded by `.gitignore`.
-
-### Partner SQL account input
-
-`database/seeds/003_assign_every_half_partner_branches.sql` and the three
-`database/preflight/009_*.sql` scripts use a safe zero-UUID placeholder in
-`SET LOCAL app.partner_user_id`. Before running one, replace the placeholder
-in a **local, uncommitted copy** with your own Supabase Auth user UUID and run
-the entire file in one execution. The scripts stop if the placeholder is
-unchanged.
-
-The seed is a write operation: it creates partner relationships and copies the
-configured user's name, phone, and position from an existing approved source
-relationship. Use only your own authorized account in a disposable/development
-project after reviewing the SQL. Do not run it against a live project as part
-of setup. The preflight, recovery, and verification files are read-only apart
-from their transaction-local setting.
+Next.js App Router, React, TypeScript, and Tailwind CSS render the web app.
+Supabase Auth and PostgreSQL handle identity and data. Row Level Security and
+database functions enforce reservation ownership and approved partner access.
+The server-side `/api/search` route verifies the customer session and uses the
+OpenAI Responses API when configured.
 
 ## Local setup
 
-### Prerequisites
+1. Use Node.js 22 LTS and run `npm ci`.
+2. Create a disposable Supabase development project. Review and apply
+   `database/migrations/001_*.sql` through `009_*.sql` in numerical order.
+   For UI testing, add synthetic café and table records you control. This
+   repository ships the schema, while the hosted demo catalog and partner
+   provisioning are managed separately.
+3. In the project root, create an ignored `.env.local` file with the following
+   variable names.
 
-- Node.js compatible with the installed Next.js version.
-- A Supabase project for local/development data.
-- An OpenAI API key and model name only if you want to test natural-language
-  search. That integration may incur provider charges.
+   | Variable | Use |
+   | --- | --- |
+   | `NEXT_PUBLIC_SUPABASE_URL` | Development Supabase project URL |
+   | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Project publishable or anon key |
+   | `OPENAI_API_KEY` | Optional server-only credential for AI search |
+   | `OPENAI_MODEL` | Optional model name. Set both OpenAI variables to enable AI search. |
 
-### Install and configure
-
-```bash
-npm ci
-```
-
-Create `.env.local` in the project root (it is ignored by Git) and set:
-
-```dotenv
-NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY
-
-# Optional; both are required to enable natural-language AI search.
-OPENAI_API_KEY=
-OPENAI_MODEL=
-```
-
-Use your own development-project values. Do not add a service-role key or a
-real credential to this repository. Do not run the seed scripts against a
-production/live database.
-
-Apply the non-archived migrations in numerical order to a disposable Supabase
-project. Review and apply seed files only when their data and effects are
-intended. The application requires café data and the corresponding schema to
-be present before its database-backed workflows can be exercised.
-
-Start the app:
-
-```bash
-npm run dev
-```
-
-Open [http://localhost:3000](http://localhost:3000).
+4. Run `npm run dev` and open <http://localhost:3000>. Standard discovery
+   works without OpenAI configuration. Keep service-role credentials and demo
+   account passwords outside the app and repository. Live AI requests may incur
+   provider charges.
 
 ## Validation
 
-Run the available repository checks:
-
-```bash
+```sh
+node --experimental-strip-types --test scripts/*.test.mjs
 npm run lint
+npx --no-install tsc --noEmit --incremental false
 npm run build
-npx tsc --noEmit --incremental false
+git diff --check
+git diff --cached --check
 ```
 
-There is currently no automated test script or checked-in test suite. Manual
-acceptance remains important, especially authenticated reservation and
-cancellation, partner table/reservation management, admin review, and
-availability behavior against the intended development database.
+## Data and image attribution
 
-## Development status and remaining checks
+- Coordinate data © OpenStreetMap contributors,
+  [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+  See [OpenStreetMap copyright and attribution](https://www.openstreetmap.org/copyright).
+- Coordinate data from Overture Maps Foundation Places, contributed by Meta.
+  See [Overture attribution](https://docs.overturemaps.org/attribution/) and the
+  included [CDLA-Permissive-2.0 license](licenses/CDLA-Permissive-2.0.txt).
+- The approved café gallery contains 39 optimized WebP images under
+  `public/cafes/demo/`. Branches without an approved image use the existing
+  photo fallback. Raw images and prototype location data stay local.
 
-This MVP is under development. Customer discovery and responsive-card
-regressions have received targeted validation, but that does not constitute
-full end-to-end acceptance or production readiness. Outstanding work includes:
+## Vercel deployment checklist
 
-- Final manual acceptance for customer, partner, and admin workflows.
-- Live AI-provider validation, performed only when an authorized key and
-  budget are available.
-- Review and cleanup of development/UAT database records before any future
-  production consideration.
-- A broader production-readiness and security review.
-
-No production deployment or real café partnership is claimed.
+1. Import the reviewed release tree as a Next.js project. Set the project root
+   to the directory containing `package.json`, use Node.js 22, and keep the
+   install and build commands at `npm ci` and `npm run build`.
+2. Set the two public Supabase variables for the intended environment. Add
+   the two server-only OpenAI variables only if live AI searches are authorized.
+   Keep private data and credentials out of Preview as well as Production.
+3. Set the Supabase Auth Site URL and allow only the intended app and approved
+   preview redirect URLs. Verify public catalog access and authenticated access
+   with the existing policies.
+4. Review the deployment file list and build output. On an authorized preview,
+   check discovery, photos, the demo notice, and role boundaries before
+   promoting the release. Database seeding, account provisioning, and test
+   cleanup are separate operations.

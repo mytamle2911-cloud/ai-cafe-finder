@@ -1,0 +1,11 @@
+# Keep private data and authoring inputs out of CLI deployments.
+.env*
+.release-local/
+database/demo-expansion/
+database/migrations/archive/
+database/preflight/
+database/seeds/
+*.pem
+*.key
+public/cafes/*
+!public/cafes/demo/

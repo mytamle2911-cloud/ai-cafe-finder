@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { isInvalidAccessTokenError } from "@/lib/auth-errors";
 import { AiSearchError, interpretSearchQuery } from "@/lib/ai-search";
+import { getInvalidIntentClarification } from "@/lib/ai-search-intent-helpers";
 import {
   CafeSearchError,
   searchCafes,
@@ -268,15 +270,22 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   }
 
   const { data: userData, error: authError } = authResult;
-  if (authError || !userData.user) {
+  if (authError) {
+    const invalidToken = isInvalidAccessTokenError(authError);
     return NextResponse.json(
       {
         error:
-          authError?.status === 401
+          invalidToken
             ? "Your session is invalid or has expired. Please sign in again."
             : "Sign-in could not be verified. Please try again.",
       },
-      { status: authError?.status === 401 ? 401 : 503 },
+      { status: invalidToken ? 401 : 503 },
+    );
+  }
+  if (!userData.user) {
+    return NextResponse.json(
+      { error: "Your session is invalid or has expired. Please sign in again." },
+      { status: 401 },
     );
   }
 
@@ -405,9 +414,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     if (error instanceof AiSearchError && error.code === "INVALID_INTENT") {
       return NextResponse.json({
         status: "clarification_required",
-        clarification: [
-          "Mình chưa hiểu chính xác yêu cầu tìm kiếm. Bạn có thể diễn đạt lại giúp mình không?",
-        ],
+        clarification: [getInvalidIntentClarification(error.diagnostics)],
       });
     }
 

@@ -2,7 +2,7 @@ import {
   findAvailableCafeTables,
   type AvailableTableRequirements,
 } from "./availability";
-import { supabase } from "./supabase";
+import { supabaseAnon } from "./supabase";
 
 export type CafeAvailabilityStatus =
   | "not_checked"
@@ -211,7 +211,7 @@ export async function searchCafes(
 ): Promise<CafeDiscoveryData[]> {
   validateFilters(filters);
 
-  let query = supabase
+  let query = supabaseAnon
     .from("cafes")
     .select(cafeFields)
     .order("name", { ascending: true });

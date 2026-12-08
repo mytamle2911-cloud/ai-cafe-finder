@@ -1,5 +1,6 @@
 import "next/headers";
 
+import { normalizeExplicitPowerOutletIntent } from "./ai-search-intent-helpers";
 import { searchCafes } from "./cafes";
 import {
   SEARCH_INTENT_INSTRUCTIONS,
@@ -377,7 +378,7 @@ export async function interpretSearchQuery(query: string): Promise<SearchIntent>
       );
     }
 
-    return validation.intent;
+    return normalizeExplicitPowerOutletIntent(validation.intent, query.trim());
   } catch (error) {
     if (error instanceof AiSearchError) {
       const stage =

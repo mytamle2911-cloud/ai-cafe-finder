@@ -8,6 +8,7 @@ import {
   type AvailableCafeTablesResult,
   type AvailableTableRequirements,
 } from "@/lib/availability";
+import { findAlternativeCafes } from "@/lib/alternative-cafes";
 import {
   CafeSearchError,
   calculateDistanceKm,
@@ -261,52 +262,41 @@ export function CafeDetailExperience({ cafe }: { cafe: CafeDetails }) {
     let active = true;
     void searchCafes()
       .then(async (branches) => {
-        const sameBrandBranches = branches.filter(
-          (branch) =>
-            branch.brand_slug === cafe.brand_slug && branch.id !== cafe.id,
+        const { alternatives, errors } = await findAlternativeCafes(
+          branches,
+          { id: cafe.id, brand_slug: cafe.brand_slug },
+          requirements,
+          findAvailableCafeTables,
         );
-        const results = await Promise.allSettled(
-          sameBrandBranches.map(async (branch) => {
-            const result = await findAvailableCafeTables(branch.id, requirements);
-            if (result.tables.length === 0) return null;
-
-            const branchCoordinates =
-              branch.latitude !== null &&
-              branch.latitude >= -90 &&
-              branch.latitude <= 90 &&
-              branch.longitude !== null &&
-              branch.longitude >= -180 &&
-              branch.longitude <= 180
-                ? {
-                    latitude: branch.latitude,
-                    longitude: branch.longitude,
-                  }
-                : null;
-            return {
-              branch,
-              matchingTableCount: result.tables.length,
-              distanceKm:
-                userCoordinates && branchCoordinates
-                  ? calculateDistanceKm(
-                      userCoordinates.latitude,
-                      userCoordinates.longitude,
-                      branchCoordinates.latitude,
-                      branchCoordinates.longitude,
-                    )
-                  : null,
-            };
-          }),
-        );
-        const alternatives = results.flatMap((result) =>
-          result.status === "fulfilled" && result.value ? [result.value] : [],
-        );
-        const failedResult = results.find(
-          (result) => result.status === "rejected",
-        );
+        const alternativesWithDistance = alternatives.map((alternative) => {
+          const branch = alternative.branch;
+          const branchCoordinates =
+            branch.latitude !== null &&
+            branch.latitude >= -90 &&
+            branch.latitude <= 90 &&
+            branch.longitude !== null &&
+            branch.longitude >= -180 &&
+            branch.longitude <= 180
+              ? {
+                  latitude: branch.latitude,
+                  longitude: branch.longitude,
+                }
+              : null;
+          return {
+            ...alternative,
+            distanceKm:
+              userCoordinates && branchCoordinates
+                ? calculateDistanceKm(
+                    userCoordinates.latitude,
+                    userCoordinates.longitude,
+                    branchCoordinates.latitude,
+                    branchCoordinates.longitude,
+                  )
+                : null,
+          };
+        });
         const errorMessage =
-          failedResult?.status === "rejected"
-            ? getAlternativeErrorMessage(failedResult.reason)
-            : null;
+          errors.length > 0 ? getAlternativeErrorMessage(errors[0]) : null;
         if (active) {
           setAlternativeState({
             key: alternativeKey,
@@ -316,7 +306,7 @@ export function CafeDetailExperience({ cafe }: { cafe: CafeDetails }) {
                 : alternatives.length > 0
                   ? "partial_error"
                   : "error",
-            items: alternatives
+            items: alternativesWithDistance
               .sort(
                 (a, b) =>
                   (a.distanceKm ?? Number.POSITIVE_INFINITY) -
@@ -394,7 +384,7 @@ export function CafeDetailExperience({ cafe }: { cafe: CafeDetails }) {
       );
       setReservationNotice({
         key: requestKey,
-        message: `Yêu cầu đặt bàn đã được gửi. Mã lượt đặt: ${reservation.id.slice(0, 8)}. Quán sẽ xác nhận trong thời gian giữ bàn.`,
+        message: `Đã gửi yêu cầu đặt bàn mô phỏng. Mã lượt đặt thử: ${reservation.id.slice(0, 8)}.`,
       });
       router.refresh();
     } catch (error) {
@@ -900,16 +890,22 @@ export function CafeDetailExperience({ cafe }: { cafe: CafeDetails }) {
                           ))}
                         </div>
                       </div>
-                      <button
-                        className="button-primary min-h-11 px-4"
-                        disabled={reservingTableId !== null}
-                        onClick={() => void reserveTable(table.id)}
-                        type="button"
-                      >
-                        {reservingTableId === table.id
-                          ? "Đang gửi..."
-                          : "Đặt bàn ngay"}
-                      </button>
+                      <div className="max-w-56 space-y-2">
+                        <p className="text-xs leading-5 text-[#65625E]" id={`demo-booking-${table.id}`}>
+                          Lượt đặt này chỉ dùng để trải nghiệm. Quán sẽ không giữ bàn thực tế.
+                        </p>
+                        <button
+                          aria-describedby={`demo-booking-${table.id}`}
+                          className="button-primary min-h-11 px-4"
+                          disabled={reservingTableId !== null}
+                          onClick={() => void reserveTable(table.id)}
+                          type="button"
+                        >
+                          {reservingTableId === table.id
+                            ? "Đang gửi..."
+                            : "Đặt bàn mô phỏng"}
+                        </button>
+                      </div>
                     </div>
                   </li>
                 ))}

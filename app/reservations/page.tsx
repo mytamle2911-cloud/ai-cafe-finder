@@ -21,7 +21,7 @@ const statusLabels: Record<ReservationStatus, string> = {
   checked_in: "Đang sử dụng bàn",
   completed: "Đã hoàn tất",
   cancelled: "Đã hủy",
-  rejected: "Quán đã từ chối",
+  rejected: "Lượt đặt thử đã bị từ chối",
   expired: "Đã hết thời gian giữ",
 };
 
@@ -61,7 +61,7 @@ function ReservationCountdown({ deadline }: { deadline: string }) {
   if (remainingSeconds === 0) {
     return (
       <span>
-        Đã qua thời hạn hiển thị. Trạng thái đặt bàn sẽ được xác nhận từ hệ thống quán.
+        Đã qua thời hạn hiển thị. Hãy tải lại để xem trạng thái lượt đặt thử.
       </span>
     );
   }
@@ -187,7 +187,7 @@ export default function MyReservationsPage() {
           <div>
             <p className="font-body text-sm text-[#542C2D]">góc của bạn</p>
             <h1 className="font-body mt-1 text-3xl font-medium text-[#542C2D] sm:text-4xl">
-              Lượt đặt của tui
+              Lượt đặt mô phỏng của tui
             </h1>
           </div>
           <button
@@ -279,7 +279,7 @@ export default function MyReservationsPage() {
                   <div>
                     <dt className="text-xs text-[#65625E]">
                       {reservation.status === "pending"
-                        ? "Còn thời gian chờ quán xác nhận"
+                        ? "Thời gian chờ xác nhận mô phỏng"
                         : reservation.status === "confirmed"
                           ? "Bàn được giữ trong"
                           : "Tạo lúc"}
@@ -297,7 +297,7 @@ export default function MyReservationsPage() {
 
                 {reservation.status === "pending" && (
                   <p className="mt-4 rounded bg-[#F2F0EA] p-3 text-sm leading-6 text-[#65625E]">
-                    Quán đang xem xét yêu cầu của bạn. Bạn có thể hủy yêu cầu khi quán chưa xác nhận.
+                    Lượt đặt thử đang chờ xác nhận mô phỏng. Bạn có thể hủy trong thời gian chờ.
                   </p>
                 )}
                 {reservation.status === "confirmed" && (
@@ -306,7 +306,7 @@ export default function MyReservationsPage() {
                       Mã lượt đặt: <span className="text-lg">{reservation.id.slice(0, 8)}</span>
                     </p>
                     <p className="mt-1 text-sm leading-6 text-[#514947]">
-                      Vui lòng đưa mã này cho nhân viên khi đến quán.
+                      Mã này chỉ dùng trong phiên bản trải nghiệm.
                     </p>
                     {reservation.cafe_address && (
                       <a

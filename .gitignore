@@ -23,6 +23,7 @@
 # misc
 .DS_Store
 *.pem
+*.key
 
 # debug
 npm-debug.log*
@@ -39,3 +40,12 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Private dataset prototypes, operational SQL, and release source assets
+/database/demo-expansion/
+/database/migrations/archive/
+/database/preflight/
+/database/seeds/
+/.release-local/
+/public/cafes/*
+!/public/cafes/demo/

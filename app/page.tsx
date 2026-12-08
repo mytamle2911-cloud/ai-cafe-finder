@@ -45,6 +45,15 @@ export default function Home() {
           >
           <CafeList />
           </Suspense>
+          <footer className="mt-8 flex flex-wrap gap-x-2 text-xs text-[#65625E]">
+            <span>Nguồn dữ liệu tọa độ:</span>
+            <a className="underline" href="https://www.openstreetmap.org/copyright">
+              © OpenStreetMap contributors
+            </a>
+            <a className="underline" href="https://docs.overturemaps.org/attribution/">
+              Overture Maps Foundation, Meta
+            </a>
+          </footer>
         </main>
       </CustomerNavigation>
     </OnboardingGate>
