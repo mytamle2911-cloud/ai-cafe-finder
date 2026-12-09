@@ -384,7 +384,7 @@ export function CafeDetailExperience({ cafe }: { cafe: CafeDetails }) {
       );
       setReservationNotice({
         key: requestKey,
-        message: `Đã gửi yêu cầu đặt bàn mô phỏng. Mã lượt đặt thử: ${reservation.id.slice(0, 8)}.`,
+        message: `Đã gửi yêu cầu đặt bàn. Mã lượt đặt: ${reservation.id.slice(0, 8)}. Quán sẽ không giữ bàn thực tế.`,
       });
       router.refresh();
     } catch (error) {
@@ -892,7 +892,7 @@ export function CafeDetailExperience({ cafe }: { cafe: CafeDetails }) {
                       </div>
                       <div className="max-w-56 space-y-2">
                         <p className="text-xs leading-5 text-[#65625E]" id={`demo-booking-${table.id}`}>
-                          Lượt đặt này chỉ dùng để trải nghiệm. Quán sẽ không giữ bàn thực tế.
+                          Khi gửi yêu cầu, bạn lưu ý quán sẽ không giữ bàn thực tế.
                         </p>
                         <button
                           aria-describedby={`demo-booking-${table.id}`}
@@ -903,7 +903,7 @@ export function CafeDetailExperience({ cafe }: { cafe: CafeDetails }) {
                         >
                           {reservingTableId === table.id
                             ? "Đang gửi..."
-                            : "Đặt bàn mô phỏng"}
+                            : "Đặt bàn"}
                         </button>
                       </div>
                     </div>

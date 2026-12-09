@@ -22,10 +22,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${amandine.variable} h-full antialiased`}
     >
       <body className="font-body min-h-full flex flex-col">
-        <p className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-center text-xs text-amber-950">
-          Đây là phiên bản trải nghiệm. Thông tin bàn, trạng thái còn chỗ và lượt đặt bàn là dữ liệu mô phỏng, không phản ánh hoạt động thực tế của quán.
-        </p>
         {children}
+        <footer className="mt-auto border-t border-[#D7D4CE] px-4 py-3 text-center text-xs text-[#65625E]">
+          Phiên bản trải nghiệm – chưa hỗ trợ giữ bàn thực tế.
+        </footer>
       </body>
     </html>
   );

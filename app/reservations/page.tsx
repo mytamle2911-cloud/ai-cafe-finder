@@ -187,7 +187,7 @@ export default function MyReservationsPage() {
           <div>
             <p className="font-body text-sm text-[#542C2D]">góc của bạn</p>
             <h1 className="font-body mt-1 text-3xl font-medium text-[#542C2D] sm:text-4xl">
-              Lượt đặt mô phỏng của tui
+              Lượt đặt của tui
             </h1>
           </div>
           <button
@@ -279,7 +279,7 @@ export default function MyReservationsPage() {
                   <div>
                     <dt className="text-xs text-[#65625E]">
                       {reservation.status === "pending"
-                        ? "Thời gian chờ xác nhận mô phỏng"
+                        ? "Thời gian chờ xác nhận"
                         : reservation.status === "confirmed"
                           ? "Bàn được giữ trong"
                           : "Tạo lúc"}
@@ -297,7 +297,7 @@ export default function MyReservationsPage() {
 
                 {reservation.status === "pending" && (
                   <p className="mt-4 rounded bg-[#F2F0EA] p-3 text-sm leading-6 text-[#65625E]">
-                    Lượt đặt thử đang chờ xác nhận mô phỏng. Bạn có thể hủy trong thời gian chờ.
+                    Yêu cầu đang chờ xác nhận. Bạn có thể hủy trong thời gian chờ.
                   </p>
                 )}
                 {reservation.status === "confirmed" && (
@@ -306,7 +306,7 @@ export default function MyReservationsPage() {
                       Mã lượt đặt: <span className="text-lg">{reservation.id.slice(0, 8)}</span>
                     </p>
                     <p className="mt-1 text-sm leading-6 text-[#514947]">
-                      Mã này chỉ dùng trong phiên bản trải nghiệm.
+                      Yêu cầu này không giữ bàn thực tế tại quán.
                     </p>
                     {reservation.cafe_address && (
                       <a
